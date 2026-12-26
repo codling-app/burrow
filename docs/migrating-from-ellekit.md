@@ -97,6 +97,15 @@ Safe Mode; `burrowctl exit-safe-mode` and a normal respring leave it too.
 Unlike ElleKit, a SpringBoard crash does not start it: Safe Mode turns off
 only the tweak it suspects, in the process that crashed.
 
+For tweak developers: a tweak that sets its own SIGSEGV handler in
+SpringBoard, for a crash log, should keep the handler that was there before
+(`sigaction`'s third argument) and, once it has written its log, put it back
+and call it, or return for a fault. A handler that lets the signal go takes
+the Safe Mode button's request from Burrow and from ElleKit alike, and the
+button does nothing. Burrow sets its handler once the tweaks have loaded, so
+a handler set in a constructor comes before it and does no harm; one set
+later does.
+
 ## Checking what is in use
 
 ```sh
