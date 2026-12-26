@@ -964,6 +964,19 @@ static void record_handler(void *when) {
         record_number(fd, "after", (uint64_t)(uintptr_t)when);
         record_number(fd, "pid", (uint64_t)getpid());
         record_number(fd, "now", (uint64_t)(uintptr_t)now.sa_sigaction);
+        record_number(fd, "flags", (uint64_t)now.sa_flags);
+        // The image the handler is in, and where in it.
+        Dl_info image;
+        const void *code = (const void *)burrow_code_address((const void *)now.sa_sigaction);
+        if (now.sa_sigaction && dladdr(code, &image) && image.dli_fname) {
+            record_text(fd, " image=");
+            record_text(fd, image.dli_fname);
+            record_number(fd, "offset", (uint64_t)((uintptr_t)code - (uintptr_t)image.dli_fbase));
+            if (image.dli_sname) {
+                record_text(fd, " symbol=");
+                record_text(fd, image.dli_sname);
+            }
+        }
         record_text(fd, "\n");
         close(fd);
     }
