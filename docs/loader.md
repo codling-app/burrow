@@ -241,13 +241,27 @@ ElleKit's safe mode, and Burrow keeps it in SpringBoard:
   Mode button, pthread_kill() is raise(), as a crash reporter uses after it
   caught a fault, and any other call means another process sent it. A
   fault and raise() go back to what SIGSEGV did before, and end
-  SpringBoard as without Burrow. A request that arrives while the thread
-  runs its own code looks like a fault and is ignored. Dopamine's
+  SpringBoard as without Burrow. A request can also arrive while a thread
+  runs its own code, with an older exception state: on iOS 16.3.1 the
+  kernel gave a Control Center button's `kill()` to another thread, whose
+  state named a page fault. The signal information sorts these out: every
+  SIGSEGV fault, on an address that is not mapped or not allowed, comes
+  marked `SEGV_MAPERR` or `SEGV_ACCERR`, and a signal sent with `kill()`
+  is neither, so it is taken as a request, from SpringBoard or another
+  process, which the kernel does not say for SIGSEGV. Dopamine's
   systemhook closes the loader as soon as it has run, and dyld then
   unloads it, so in SpringBoard the loader keeps itself loaded before it
   catches a signal; a handler left in an unloaded loader would crash
   SpringBoard outside any image. When it cannot stay loaded, it catches
   nothing.
+- The handler is set once SpringBoard's tweaks have loaded, so that a
+  tweak that sets its own SIGSEGV handler in its constructor, as a crash
+  logger does, comes before it: the loader's handler takes the requests
+  and gives faults back to the tweak's. With the handler set before the
+  tweaks, Ultra Keys's crash logger replaced it on iOS 16.3.1 and let a
+  Control Center button's `kill()` go, so the button did nothing. A tweak
+  that sets its handler later still replaces it, and a request reaches the
+  loader only if that handler calls the one before it.
 - When a tweak replaced the handler, burrowd takes the request from the
   crash report: EXC_CRASH (SIGSEGV), with the sender in its termination
   (`byProc`, `byPid`) and, when SpringBoard sent it, `__kill` on top of the
