@@ -254,6 +254,14 @@ ElleKit's safe mode, and Burrow keeps it in SpringBoard:
   catches a signal; a handler left in an unloaded loader would crash
   SpringBoard outside any image. When it cannot stay loaded, it catches
   nothing.
+- The handler is set once SpringBoard's tweaks have loaded, so that a
+  tweak that sets its own SIGSEGV handler in its constructor, as a crash
+  logger does, comes before it: the loader's handler takes the requests
+  and gives faults back to the tweak's. With the handler set before the
+  tweaks, Ultra Keys's crash logger replaced it on iOS 16.3.1 and let a
+  Control Center button's `kill()` go, so the button did nothing. A tweak
+  that sets its handler later still replaces it, and a request reaches the
+  loader only if that handler calls the one before it.
 - When a tweak replaced the handler, burrowd takes the request from the
   crash report: EXC_CRASH (SIGSEGV), with the sender in its termination
   (`byProc`, `byPid`) and, when SpringBoard sent it, `__kill` on top of the

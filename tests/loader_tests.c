@@ -429,6 +429,20 @@ static void test_springboard_safe_mode(const char *loader, const char *plain, co
           "kill() reaching a thread in its own code did not make the safe mode file");
     unlink(file);
 
+    // A tweak that sets its own SIGSEGV handler in its constructor, one
+    // that lets the signal go, comes before the loader's: the requests
+    // still end SpringBoard for safe mode.
+    setenv("BURROW_TEST_TWEAK_TAKES_SIGSEGV", "AnyMode", 1);
+    status = signal_target(plain, loader, "kill-itself", 0, output, sizeof output, &exited);
+    check(strcmp(output, PLAIN_ALL) == 0, "the target with a tweak's SIGSEGV handler did not load its tweaks");
+    check(ended_by(status, SIGKILL) && exists(file),
+          "a tweak's SIGSEGV handler took a Safe Mode button's kill() from the loader");
+    unlink(file);
+    status = signal_target(plain, loader, "wait", SIGSEGV, output, sizeof output, &exited);
+    check(ended_by(status, SIGKILL) && exists(file), "a tweak's SIGSEGV handler took killall's SIGSEGV from the loader");
+    unlink(file);
+    unsetenv("BURROW_TEST_TWEAK_TAKES_SIGSEGV");
+
     // A fault, and raise() after one, end it as before and make no file.
     status = signal_target(plain, loader, "fault", 0, output, sizeof output, &exited);
     check((ended_by(status, SIGSEGV) || ended_by(status, SIGBUS)) && !exists(file),

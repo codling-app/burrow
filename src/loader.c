@@ -924,9 +924,18 @@ static void catch_signal(int signal_number, void (*handler)(int, siginfo_t *, vo
     sigaction(signal_number, &action, NULL);
 }
 
+// Whether SpringBoard's requests for safe mode are caught once its tweaks
+// have loaded (springboard_safe_mode).
+static bool catch_after_tweaks;
+
 // Whether SpringBoard starts without tweaks: in SpringBoard, at springboard,
 // while the safe mode file is there. SpringBoard also takes requests for it
-// from then on. In any other process, false, and nothing changes.
+// from then on: in safe mode at once, and otherwise once its tweaks have
+// loaded, so that a tweak that sets its own SIGSEGV handler in its
+// constructor, as a crash logger does, comes after the loader's and gets
+// the faults, and does not take the requests. Ultra Keys's did, on iOS
+// 16.3.1, and its handler let a Safe Mode button's kill() go. In any other
+// process, false, and nothing changes.
 static bool springboard_safe_mode(const char *springboard, const char *file) {
     // SpringBoard first: other processes, such as sandboxed apps, never
     // look for the file.
@@ -937,15 +946,15 @@ static bool springboard_safe_mode(const char *springboard, const char *file) {
     // Without its handlers, burrowd's report path and its alert still
     // enter and leave safe mode.
     bool kept = keep_loaded();
-    if (kept) {
-        catch_safe_mode_requests();
-    } else {
+    if (!kept) {
         os_log_error(OS_LOG_DEFAULT, "Burrow: cannot keep the loader loaded; SpringBoard's signals are left alone");
     }
     if (access(file, F_OK) != 0) {
+        catch_after_tweaks = kept;
         return false;
     }
     if (kept) {
+        catch_safe_mode_requests();
         catch_signal(SIGTERM, leave_safe_mode);
         catch_signal(SIGINT, leave_safe_mode);
     }
@@ -1012,4 +1021,7 @@ __attribute__((constructor)) static void burrow_loader_start(void) {
     }
 #endif
     load_tweaks(directory, settings, old_abi_shim);
+    if (catch_after_tweaks) {
+        catch_safe_mode_requests();
+    }
 }
