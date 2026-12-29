@@ -114,7 +114,10 @@ chmod 0644 "$root/Library/LaunchDaemons/com.nexusjb.burrowd.plist"
 
 # Provides, Conflicts and Replaces name what ElleKit's package names, so
 # that apt puts Burrow in ElleKit's place and back, and tweaks that depend on
-# mobilesubstrate or libhooker take either. libsubstitute is not provided.
+# mobilesubstrate or libhooker take either. Burrow also provides ElleKit's own
+# name, as the version it stands in for, for tweaks that depend on ellekit by
+# name; asking for the ellekit package itself still brings ElleKit back.
+# libsubstitute is not provided.
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: $package
 Name: Burrow
@@ -122,7 +125,7 @@ Version: $version
 Architecture: $architecture
 Section: Tweak Injection
 Depends: firmware (>= 15.0)
-Provides: mobilesubstrate (= 99), org.coolstar.libhooker (= 1.6.9)
+Provides: ellekit (= 1.2), mobilesubstrate (= 99), org.coolstar.libhooker (= 1.6.9)
 Conflicts: ellekit, mobilesubstrate, org.coolstar.libhooker, com.ex.substitute, science.xnu.substitute, com.saurik.substrate.safemode
 Replaces: ellekit, mobilesubstrate, org.coolstar.libhooker, com.ex.libsubstitute
 Maintainer: Ultra Team

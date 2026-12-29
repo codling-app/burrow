@@ -1,9 +1,10 @@
 # Moving from ElleKit to Burrow
 
 Burrow takes ElleKit's place. Its package provides what ElleKit's provides,
-`mobilesubstrate` and `org.coolstar.libhooker`, and conflicts with ElleKit,
-so installing Burrow removes ElleKit and keeps every tweak that depends on
-it. From then on Burrow's loader picks the tweaks for each process and
+`mobilesubstrate` and `org.coolstar.libhooker`, and ElleKit's own name,
+`ellekit` as version 1.2. It conflicts with ElleKit, so installing Burrow
+removes ElleKit and keeps every tweak that depends on it, by any of these
+names. From then on Burrow's loader picks the tweaks for each process and
 Burrow's engine hooks for them. No tweak needs to be rebuilt, and you can
 go back at any time.
 
@@ -152,6 +153,18 @@ they load today. These are the differences you may notice.
 - **Safe mode variables.** `_MSSafeMode=1` or `_SafeMode=1` in a process's
   environment loads no tweaks. On Dopamine, the jailbreak itself acts on
   them before any loader runs, so nothing changes there.
+
+### Packaging
+
+- Depend on `mobilesubstrate` (or `org.coolstar.libhooker`) for hooking:
+  ElleKit and Burrow both provide it. A tweak that depends on `ellekit` by
+  name installs with Burrow too, since Burrow provides `ellekit (= 1.2)`,
+  but asks for more than it needs.
+- Burrow has no `libellekit.dylib` and none of ElleKit's own functions. To
+  find `MSHookFunction` at run time, open `usr/lib/libsubstrate.dylib` or
+  `CydiaSubstrate.framework` from the jailbreak's root: ElleKit and Burrow
+  both have them. A tweak linked against `libellekit.dylib` does not load
+  under Burrow.
 
 ### Hooking
 
