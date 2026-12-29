@@ -10,8 +10,10 @@
 #   2. With a real apt: installing Burrow removes ElleKit and keeps a tweak
 #      that depends on mobilesubstrate; installing ElleKit removes Burrow and
 #      keeps the tweak; on a jailbreak with neither, Burrow and a tweak
-#      install together without ElleKit; and a tweak that needs libhooker
-#      takes Burrow.
+#      install together without ElleKit; a tweak that needs libhooker takes
+#      Burrow; and a tweak that depends on ellekit by name installs with
+#      Burrow, stays when Burrow replaces ElleKit, and stays when ElleKit
+#      comes back.
 #   3. The scripts start the guard's trial and switch nothing.
 #
 # Needs dpkg-deb, apt and GNU realpath, as on Ubuntu. Runs without root.
@@ -120,6 +122,14 @@ Filename: ./lh.deb
 Size: 1
 Description: Test.
 
+Package: com.example.ellekit-tweak
+Version: 1.0
+Architecture: iphoneos-arm64
+Depends: firmware (>= 16.0), ellekit (>= 1.2)
+Filename: ./ek.deb
+Size: 1
+Description: Test.
+
 PACKAGES
 installed() {
     printf 'Package: %s\nStatus: install ok installed\nVersion: %s\nArchitecture: iphoneos-arm64\n%sDescription: Test.\n\n' "$1" "$2" "${3:-}"
@@ -130,6 +140,8 @@ tweak=$(installed com.example.tweak 1.0 'Depends: mobilesubstrate (>= 0.9.5000),
 ellekit=$(installed ellekit 1.2 'Conflicts: com.ex.substitute, org.coolstar.libhooker, science.xnu.substitute, mobilesubstrate, com.saurik.substrate.safemode
 Replaces: com.ex.libsubstitute, org.coolstar.libhooker, mobilesubstrate
 Provides: mobilesubstrate (= 99), org.coolstar.libhooker (= 1.6.9)
+')
+ellekit_tweak=$(installed com.example.ellekit-tweak 1.0 'Depends: firmware (>= 16.0), ellekit (>= 1.2)
 ')
 burrow=$(installed com.nexusjb.burrow 0.1.0~test "$(dpkg-deb -f "$rootless" Depends Provides Conflicts Replaces)
 ")
@@ -180,6 +192,27 @@ state neither "$firmware"
 plan install "$rootless" com.example.tweak
 check 'planned Inst com.nexusjb.burrow && planned Inst com.example.tweak && ! planned Inst ellekit' \
     "Burrow and a tweak install together without ElleKit: $(cat "$work/out")"
+
+# A tweak that depends on ellekit by name, as some do.
+state burrow-only "$firmware" "$burrow"
+plan install com.example.ellekit-tweak
+check 'planned Inst com.example.ellekit-tweak && ! planned Inst ellekit && ! planned Remv com.nexusjb.burrow' \
+    "a tweak that depends on ellekit installs with Burrow: $(cat "$work/out")"
+
+state ellekit-and-its-tweak "$firmware" "$ellekit" "$ellekit_tweak"
+plan install "$rootless"
+check 'planned Inst com.nexusjb.burrow && planned Remv ellekit && ! planned Remv com.example.ellekit-tweak' \
+    "installing Burrow keeps a tweak that depends on ellekit: $(cat "$work/out")"
+
+state burrow-and-ellekit-tweak "$firmware" "$burrow" "$ellekit_tweak"
+plan install ellekit
+check 'planned Inst ellekit && planned Remv com.nexusjb.burrow && ! planned Remv com.example.ellekit-tweak' \
+    "asking for ellekit brings ElleKit back and keeps its tweak: $(cat "$work/out")"
+
+state neither-again "$firmware"
+plan install "$rootless" com.example.ellekit-tweak
+check 'planned Inst com.nexusjb.burrow && planned Inst com.example.ellekit-tweak && ! planned Inst ellekit' \
+    "Burrow and a tweak that depends on ellekit install together: $(cat "$work/out")"
 
 if [ "$failures" -ne 0 ]; then
     echo "[package] $failures of $checks checks failed" >&2

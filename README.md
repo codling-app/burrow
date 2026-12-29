@@ -130,8 +130,9 @@ release candidates are on the
 [Releases](https://github.com/codling-app/burrow/releases) page.
 
 - `com.nexusjb.burrow`, Burrow itself. It replaces ElleKit: it provides
-  `mobilesubstrate` and `org.coolstar.libhooker`, conflicts with ElleKit, and
-  its links make Burrow's loader and hooking engine the system's. Its daemon
+  `mobilesubstrate`, `org.coolstar.libhooker` and `ellekit`, conflicts with
+  ElleKit, and its links make Burrow's loader and hooking engine the
+  system's. Its daemon
   keeps the crash log and runs Safe Mode and the guard. Run
   `burrowctl status` to see what it does, and `sudo burrowctl resume` to turn
   the tweaks back on after the guard turned them off.
