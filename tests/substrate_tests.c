@@ -294,6 +294,9 @@ int main(int argc, char **argv) {
         CHECK(aside_image != NULL);
         void *mine = aside_image ? MSFindSymbol_fn(aside_image, aside[i].symbol) : NULL;
         aside_found += mine != NULL;
+        if (!mine && !ellekit_find) {
+            printf("[substrate] %s: not found here\n", aside[i].symbol);
+        }
         if (ellekit_find) {
             MSImageRef their_image = ellekit_image(aside[i].image);
             void *theirs = their_image ? ellekit_find(their_image, aside[i].symbol) : NULL;
