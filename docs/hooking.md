@@ -210,7 +210,10 @@ How they behave:
   ElleKit's on the device.
 - `MSGetImageByName` and `LHOpenImage` match the path dyld reports for an
   image, then the resolved path, so `/var/jb/...` and the real path of the
-  same file both work.
+  same file both work. In the iOS Simulator, where dyld names the runtime's
+  images under the runtime's root (`DYLD_ROOT_PATH`), they also match the
+  path an image has on a device, such as
+  `/System/Library/Frameworks/IOSurface.framework/IOSurface`.
 - `MSHookMemory` and `LHPatchMemory` write data over code with the same
   page-protection path the hooking engine uses, up to 16 pages at a time.
 

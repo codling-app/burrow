@@ -7,6 +7,7 @@
 
 #include "pac.h"
 
+#include <TargetConditionals.h>
 #include <dlfcn.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
@@ -32,6 +33,26 @@ static bool same_file(const char *a, const char *b) {
     return realpath(a, resolved_a) && realpath(b, resolved_b) && strcmp(resolved_a, resolved_b) == 0;
 }
 
+#if TARGET_OS_SIMULATOR
+// In the iOS Simulator, dyld names the runtime's images by their path under
+// the runtime's root, DYLD_ROOT_PATH, such as
+// <root>/System/Library/Frameworks/IOSurface.framework/IOSurface, while
+// tweaks ask for the path they have on a device. The images that come from
+// the Mac, such as /usr/lib/system/libsystem_kernel.dylib, keep their own
+// path and match it as it is.
+static bool simulator_path_matches(const char *name, const char *path) {
+    const char *root = getenv("DYLD_ROOT_PATH");
+    if (!root || path[0] != '/') {
+        return false;
+    }
+    size_t length = strlen(root);
+    while (length > 0 && root[length - 1] == '/') {
+        length--;
+    }
+    return length > 0 && strncmp(name, root, length) == 0 && strcmp(name + length, path) == 0;
+}
+#endif
+
 const void *burrow_image_named(const char *path) {
     if (!path) {
         return NULL;
@@ -43,6 +64,14 @@ const void *burrow_image_named(const char *path) {
             return _dyld_get_image_header(i);
         }
     }
+#if TARGET_OS_SIMULATOR
+    for (uint32_t i = 0; i < count; i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name && simulator_path_matches(name, path)) {
+            return _dyld_get_image_header(i);
+        }
+    }
+#endif
     for (uint32_t i = 0; i < count; i++) {
         const char *name = _dyld_get_image_name(i);
         if (name && same_file(name, path)) {
