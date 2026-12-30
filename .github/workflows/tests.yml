@@ -114,6 +114,13 @@ jobs:
       - name: Run the loader, Safe Mode and scenario tests on macOS
         timeout-minutes: 10
         run: make test-loader test-safemode test-scenarios < /dev/null
+      # The hooking tests against the iOS 27 user space (dyld, libobjc,
+      # libSystem), before a jailbreak for it exists.
+      - name: Run the hooking tests in the iOS 27 Simulator
+        timeout-minutes: 15
+        env:
+          BURROW_SIMULATOR_MIN_IOS: "27.0"
+        run: make test-ios-simulator < /dev/null
       - name: Build and package
         timeout-minutes: 10
         env:

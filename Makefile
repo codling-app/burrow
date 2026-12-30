@@ -8,6 +8,10 @@
 # make test-safemode   run the Safe Mode tests (macOS; they crash a test program)
 # make test-scenarios  run the scenario benchmark with Safe Mode in the test
 #                      runner (macOS; see docs/scenarios.md)
+# make test-ios-simulator
+#                      run the hooking tests in an iOS Simulator on the newest
+#                      iOS runtime (macOS with Xcode;
+#                      scripts/test-ios-simulator.sh)
 #
 # Cross-testing from another Linux machine:
 #   make test CC=aarch64-linux-gnu-gcc RUN="qemu-aarch64 -L /usr/aarch64-linux-gnu"
@@ -68,6 +72,13 @@ LOADER_TESTS :=
 endif
 
 IOS_CC ?= xcrun --sdk iphoneos clang
+# The iOS Simulator: arm64 processes of the newest iOS runtime's user space
+# (dyld, libobjc, libSystem) on the Mac's kernel. No pointer authentication,
+# and Burrow writes code itself, as on macOS.
+SIM_CC ?= xcrun --sdk iphonesimulator clang
+SIM_FLAGS := -arch arm64 -mios-simulator-version-min=15.0
+SIM_BUILD := $(BUILD)/ios-simulator
+SIM_PROGRAMS := hook-tests memory-tests objc-tests relocation-tests
 IOS_ARCHS := arm64 arm64e
 IOS_BUILD := $(BUILD)/ios
 IOS_PROGRAMS := hook-tests memory-tests relocation-tests objc-tests substrate-tests \
@@ -78,7 +89,7 @@ PACKAGE_VERSION ?= 0.0.0~dev
 HEADERS := $(wildcard include/burrow/*.h src/*.h)
 MODES := direct island adrp abs adrp-far abs-far
 
-.PHONY: all test test-relocation test-jbroot test-preinst test-package test-loader test-safemode test-scenarios ios-tests ios-tests-package burrow-package clean
+.PHONY: all test test-relocation test-jbroot test-preinst test-package test-loader test-safemode test-scenarios test-ios-simulator ios-tests ios-tests-package burrow-package clean
 
 all: $(BUILD)/libburrow.a
 
@@ -151,6 +162,27 @@ test-package:
 test: test-relocation test-jbroot test-preinst $(BUILD)/hook-tests $(OBJC_TESTS) $(MEMORY_TESTS) $(LOADER_TESTS)
 	@for mode in $(MODES); do $(RUN) $(BUILD)/hook-tests $$mode || exit 1; done
 	@for program in $(OBJC_TESTS) $(MEMORY_TESTS); do $(RUN) $$program || exit 1; done
+
+# The same test programs for the iOS Simulator, which runs them with
+# "xcrun simctl spawn".
+$(SIM_BUILD)/hook-tests: tests/hook_tests.c tests/targets.S $(DARWIN_LIBRARY) $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) -DBURROW_TESTING $(CFLAGS) tests/hook_tests.c tests/targets.S $(DARWIN_LIBRARY) -o $@ -lobjc
+
+$(SIM_BUILD)/memory-tests: tests/memory_tests.c tests/targets.S $(DARWIN_LIBRARY) $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) -DBURROW_TESTING $(CFLAGS) tests/memory_tests.c tests/targets.S $(DARWIN_LIBRARY) -o $@ -lobjc
+
+$(SIM_BUILD)/objc-tests: tests/objc_tests.c $(DARWIN_LIBRARY) $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) $(CFLAGS) tests/objc_tests.c $(DARWIN_LIBRARY) -o $@ -lobjc
+
+$(SIM_BUILD)/relocation-tests: tests/relocation_tests.c $(PORTABLE) $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) $(CFLAGS) tests/relocation_tests.c $(PORTABLE) -o $@
+
+test-ios-simulator: $(addprefix $(SIM_BUILD)/,$(SIM_PROGRAMS))
+	scripts/test-ios-simulator.sh $(SIM_BUILD) $(MODES)
 
 # One set of test programs per architecture: build/ios/arm64, build/ios/arm64e.
 $(IOS_BUILD)/%/hook-tests: tests/hook_tests.c tests/targets.S $(DARWIN_LIBRARY) $(HEADERS) tests/ios.entitlements
