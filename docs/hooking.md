@@ -208,6 +208,26 @@ How they behave:
   app launch after a userspace reboot when Burrow's engine did not find
   them. `substrate-tests` compares Burrow's results for those symbols with
   ElleKit's on the device.
+- `scripts/check-shared-cache-symbols.sh` looks the same symbols up in the
+  shared cache of a device's firmware with
+  [ipsw](https://github.com/blacktop/ipsw), so a new iOS can be checked
+  before a jailbreak for it exists. The "Shared cache symbols" workflow runs
+  it by hand for a device and a list of iOS versions; it downloads only the
+  shared cache from Apple's IPSW. On the iPhone 11 (iPhone12,1, A13):
+
+  | Symbols | iOS 26.0 | iOS 27.0 | iOS 27.2.1 |
+  | --- | --- | --- | --- |
+  | IOSurface's `__iosService` and `__iosConnect` | found | found | found |
+  | CoreFoundation's and CoreServices' private functions (10) | found | found | found |
+  | `-[CFPrefsDaemon handleMessage:fromPeer:replyHandler:]` | found | not found | not found |
+  | `-[CFPrefsDaemon handleMessage:originalMessage:fromPeer:replyHandler:]` | not found | found | found |
+  | `-[RBProcess _allowedLockedFilePaths]` | found | found | found |
+  | `-[RBProcess _lock_allowedLockedFilePaths]` | not found | not found | not found |
+  | `_MKBGetDeviceLockState`, `_SecAccessControlGetProtection` | found | found | found |
+
+  iOS 27 gave cfprefsd's message handler an `originalMessage:` argument, so
+  a jailbreak's hook on the old name must change for iOS 27; Burrow finds
+  either name. RunningBoard's `_lock_` variant is in none of the three.
 - `MSGetImageByName` and `LHOpenImage` match the path dyld reports for an
   image, then the resolved path, so `/var/jb/...` and the real path of the
   same file both work. In the iOS Simulator, where dyld names the runtime's

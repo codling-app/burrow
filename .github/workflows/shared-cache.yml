@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Looks up the symbols the jailbreaks' own hooks find through the system's
+# Substrate in the dyld shared cache of a device's iOS firmware
+# (scripts/check-shared-cache-symbols.sh), one job for each version, so a
+# new iOS can be checked before a jailbreak for it exists. Started by hand.
+name: Shared cache symbols
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Device identifier, such as iPhone12,1 (iPhone 11, A13)
+        default: iPhone12,1
+      versions:
+        description: iOS versions, as a JSON list
+        default: '["26.0", "27.0", "27.2.1"]'
+
+permissions:
+  contents: read
+
+jobs:
+  symbols:
+    name: iOS ${{ matrix.version }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(inputs.versions || '["26.0", "27.0", "27.2.1"]') }}
+    env:
+      DEVICE: ${{ inputs.device || 'iPhone12,1' }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install ipsw
+        run: |
+          brew install blacktop/tap/ipsw
+          ipsw version
+
+      - name: Find the firmware
+        run: |
+          curl -fsSL "https://api.ipsw.me/v4/device/$DEVICE?type=ipsw" -o device.json
+          url=$(python3 -I -c '
+          import json, os, sys
+          for f in json.load(open("device.json"))["firmwares"]:
+              if f["version"] == os.environ["VERSION"]:
+                  print(f["url"]); break
+          else:
+              sys.exit("no IPSW of iOS %s for %s" % (os.environ["VERSION"], os.environ["DEVICE"]))
+          ')
+          echo "IPSW: $url"
+          echo "IPSW_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Extract the dyld shared cache
+        timeout-minutes: 40
+        run: |
+          ipsw extract --dyld --dyld-arch arm64e --remote "$IPSW_URL" -o cache
+          find cache -name 'dyld_shared_cache_arm64e*' -exec ls -la {} +
+          path=$(find cache -name dyld_shared_cache_arm64e -type f | head -n 1)
+          test -n "$path"
+          echo "CACHE=$path" >> "$GITHUB_ENV"
+
+      - name: Look up the symbols
+        run: |
+          set +e
+          scripts/check-shared-cache-symbols.sh "$CACHE" > symbols.txt 2>&1
+          status=$?
+          cat symbols.txt
+          {
+            echo "### iOS $VERSION on $DEVICE"
+            echo '```'
+            cat symbols.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
