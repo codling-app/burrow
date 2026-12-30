@@ -117,7 +117,9 @@ make test CC=aarch64-linux-gnu-gcc RUN="qemu-aarch64 -L /usr/aarch64-linux-gnu"
 
 On a Mac with Xcode, the hooking tests also run in an iOS Simulator on the
 newest iOS runtime, against its dyld, libobjc and libSystem: every hooking
-mode, code writing, Objective-C and relocation. CI runs them on iOS 27, so
+mode, code writing, Objective-C, relocation, and the Substrate and libhooker
+functions through the sample tweak, with `MSFindSymbol` on the runtime's
+shared cache (the tweak needs `THEOS`). CI runs them on iOS 27, so
 Burrow is checked on a new iOS before a jailbreak for it exists. Pointer
 authentication and the jailbreak's way of writing code are only tested on a
 device.

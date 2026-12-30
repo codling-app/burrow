@@ -3,7 +3,9 @@
 #
 # Runs Burrow's hooking tests in an iOS Simulator, on the newest iOS runtime
 # that Xcode has: the hooking engine in every mode, code writing,
-# Objective-C and relocation. They run against that runtime's user space
+# Objective-C, relocation, and the Substrate and libhooker functions through
+# the sample tweak, with MSFindSymbol on the runtime's shared cache. They
+# run against that runtime's user space
 # (dyld, libobjc, libSystem) before a jailbreak for it exists. The simulator
 # runs arm64 processes on the Mac's kernel, so pointer authentication and the
 # jailbreak's way of writing code are left to the device tests.
@@ -19,7 +21,7 @@ if [ $# -lt 2 ]; then
     echo "usage: $0 <directory> <mode>..." >&2
     exit 2
 fi
-dir=$1
+dir=$(cd "$1" && pwd)
 shift
 
 # The newest iOS runtime and an iPhone it supports, as
@@ -82,4 +84,9 @@ done
 run "$dir/memory-tests"
 run "$dir/objc-tests"
 run "$dir/relocation-tests"
+# The sample tweak's CydiaSubstrate.framework resolves to Burrow, as on a
+# device; simctl passes SIMCTL_CHILD_ variables to the program.
+export SIMCTL_CHILD_DYLD_FRAMEWORK_PATH="$dir/frameworks"
+run "$dir/substrate-tests" "$dir/BurrowSampleTweak.dylib" "$dir/frameworks/CydiaSubstrate.framework/CydiaSubstrate"
+unset SIMCTL_CHILD_DYLD_FRAMEWORK_PATH
 echo "All tests passed in the iOS $version Simulator."

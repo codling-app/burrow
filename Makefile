@@ -9,9 +9,9 @@
 # make test-scenarios  run the scenario benchmark with Safe Mode in the test
 #                      runner (macOS; see docs/scenarios.md)
 # make test-ios-simulator
-#                      run the hooking tests in an iOS Simulator on the newest
-#                      iOS runtime (macOS with Xcode;
-#                      scripts/test-ios-simulator.sh)
+#                      run the hooking and Substrate tests in an iOS Simulator
+#                      on the newest iOS runtime (macOS with Xcode, and THEOS
+#                      for the sample tweak; scripts/test-ios-simulator.sh)
 #
 # Cross-testing from another Linux machine:
 #   make test CC=aarch64-linux-gnu-gcc RUN="qemu-aarch64 -L /usr/aarch64-linux-gnu"
@@ -78,7 +78,8 @@ IOS_CC ?= xcrun --sdk iphoneos clang
 SIM_CC ?= xcrun --sdk iphonesimulator clang
 SIM_FLAGS := -arch arm64 -mios-simulator-version-min=15.0
 SIM_BUILD := $(BUILD)/ios-simulator
-SIM_PROGRAMS := hook-tests memory-tests objc-tests relocation-tests
+SIM_PROGRAMS := hook-tests memory-tests objc-tests relocation-tests substrate-tests \
+	frameworks/CydiaSubstrate.framework/CydiaSubstrate BurrowSampleTweak.dylib
 IOS_ARCHS := arm64 arm64e
 IOS_BUILD := $(BUILD)/ios
 IOS_PROGRAMS := hook-tests memory-tests relocation-tests objc-tests substrate-tests \
@@ -180,6 +181,32 @@ $(SIM_BUILD)/objc-tests: tests/objc_tests.c $(DARWIN_LIBRARY) $(HEADERS)
 $(SIM_BUILD)/relocation-tests: tests/relocation_tests.c $(PORTABLE) $(HEADERS)
 	mkdir -p $(@D)
 	$(SIM_CC) $(SIM_FLAGS) $(COMMON) $(CFLAGS) tests/relocation_tests.c $(PORTABLE) -o $@
+
+# Burrow built as Cydia Substrate for the simulator, and the program that
+# loads it through the sample tweak.
+$(SIM_BUILD)/frameworks/CydiaSubstrate.framework/CydiaSubstrate: $(DARWIN_LIBRARY) $(COMPAT) $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) -fvisibility=hidden $(CFLAGS) -dynamiclib \
+		-install_name @rpath/CydiaSubstrate.framework/CydiaSubstrate $(DARWIN_LIBRARY) $(COMPAT) -o $@ -lobjc
+
+$(SIM_BUILD)/substrate-tests: tests/substrate_tests.c $(HEADERS)
+	mkdir -p $(@D)
+	$(SIM_CC) $(SIM_FLAGS) $(COMMON) $(CFLAGS) tests/substrate_tests.c -o $@ -lobjc
+
+# The sample tweak for the simulator (needs THEOS): the same Logos source,
+# through Theos's Logos with the Substrate generator that Theos uses for a
+# device. Theos's own simulator target uses Logos's internal generator,
+# which calls no Substrate function, so the tweak is compiled here and
+# linked to Burrow's CydiaSubstrate.framework for the simulator.
+$(SIM_BUILD)/tweak/Tweak.x.m: tests/tweak/Tweak.x
+	mkdir -p $(@D)
+	$(THEOS)/bin/logos.pl -c warnings=error -c generator=MobileSubstrate tests/tweak/Tweak.x > $@.tmp
+	mv $@.tmp $@
+
+$(SIM_BUILD)/BurrowSampleTweak.dylib: $(SIM_BUILD)/tweak/Tweak.x.m $(SIM_BUILD)/frameworks/CydiaSubstrate.framework/CydiaSubstrate
+	$(SIM_CC) $(SIM_FLAGS) -fobjc-arc -dynamiclib -I$(THEOS)/vendor/include -include substrate.h \
+		-F$(SIM_BUILD)/frameworks -framework CydiaSubstrate -framework Foundation \
+		-Wl,-U,_burrow_sample_target -install_name @rpath/BurrowSampleTweak.dylib $< -o $@
 
 test-ios-simulator: $(addprefix $(SIM_BUILD)/,$(SIM_PROGRAMS))
 	scripts/test-ios-simulator.sh $(SIM_BUILD) $(MODES)
