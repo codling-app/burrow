@@ -225,6 +225,62 @@ BOOL BurrowLeaveSpringBoardSafeMode(NSString *path, NSString *springBoard, NSErr
     return YES;
 }
 
+NSDate *BurrowNewestProcessStartDate(NSString *name) {
+    NSDate *newest = nil;
+    for (NSNumber *pid in BurrowProcessesNamed(name)) {
+        NSDate *start = BurrowProcessStartDate(pid.intValue);
+        if (start && (!newest || [start compare:newest] == NSOrderedDescending)) {
+            newest = start;
+        }
+    }
+    return newest;
+}
+
+BOOL BurrowSpringBoardStartedInSafeMode(NSString *path, NSDate *springBoardStart) {
+    NSDate *made = BurrowSpringBoardSafeMode(path)[@"Date"];
+    return made && springBoardStart && [springBoardStart compare:made] != NSOrderedAscending;
+}
+
+const NSUInteger BurrowSafeModeAlertTries = 12;
+const NSTimeInterval BurrowSafeModeAlertUnseenSeconds = 2;
+const NSTimeInterval BurrowSafeModeAlertStartupSeconds = 30;
+
+BurrowSafeModeAlertStep BurrowSafeModeAlertNextStep(BurrowSafeModeAlertAnswer answer, BOOL inSafeMode,
+                                                    BOOL springBoardRestarted, NSTimeInterval seconds,
+                                                    NSTimeInterval springBoardAge, NSUInteger tries,
+                                                    NSString **result) {
+    if (!inSafeMode) {
+        *result = @"SpringBoard left safe mode";
+        return BurrowSafeModeAlertDone;
+    }
+    if (answer == BurrowSafeModeAlertExit) {
+        *result = @"Exit Safe Mode";
+        return BurrowSafeModeAlertLeave;
+    }
+    if (answer == BurrowSafeModeAlertDismiss) {
+        *result = @"Dismiss";
+        return BurrowSafeModeAlertDone;
+    }
+    // The SpringBoard that had the alert quit, and the one that runs now is
+    // in safe mode too.
+    if (springBoardRestarted) {
+        *result = @"SpringBoard started again";
+        return BurrowSafeModeAlertAgain;
+    }
+    if (seconds >= BurrowSafeModeAlertUnseenSeconds && springBoardAge >= BurrowSafeModeAlertStartupSeconds) {
+        // On the screen of a SpringBoard that had started, then taken away,
+        // as the system may do: asking again would bring it back each time.
+        *result = @"taken away";
+        return BurrowSafeModeAlertDone;
+    }
+    if (tries >= BurrowSafeModeAlertTries) {
+        *result = @"not shown";
+        return BurrowSafeModeAlertDone;
+    }
+    *result = @"not shown yet";
+    return BurrowSafeModeAlertAgain;
+}
+
 NSArray<NSNumber *> *BurrowAskToQuit(NSString *path, NSDate *startedBefore) {
     return BurrowSignalProcesses(path, startedBefore, SIGTERM);
 }

@@ -274,6 +274,18 @@ ElleKit's safe mode, and Burrow keeps it in SpringBoard:
   file and restarts SpringBoard with its tweaks. So do `burrowctl
   exit-safe-mode` and a normal restart, SIGTERM or SIGINT, of SpringBoard in
   safe mode. SIGKILL, which no handler sees, keeps safe mode.
+- The loader posts a notification for the alert as SpringBoard starts.
+  After a userspace reboot the jailbreak can start burrowd after
+  SpringBoard, so burrowd also looks when it starts: when the file is older
+  than the SpringBoard that runs, SpringBoard is in safe mode and gets the
+  alert.
+- A starting SpringBoard may not show an alert asked for, or may end it at
+  once. burrowd asks again every 5 seconds, up to 12 times, while the alert
+  ends without an answer within 2 seconds or in SpringBoard's first 30
+  seconds, and from the start when SpringBoard starts again in safe mode.
+  An alert taken away after that, without a button, is not asked for
+  again. `burrowctl status` shows how the last alert ended ("Safe Mode
+  alert").
 
 ElleKit also starts safe mode when SpringBoard crashes, and when volume up
 is held as SpringBoard starts. Burrow leaves crashes to Safe Mode, which
