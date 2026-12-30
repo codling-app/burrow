@@ -203,9 +203,14 @@ $(SIM_BUILD)/tweak/Tweak.x.m: tests/tweak/Tweak.x
 	$(THEOS)/bin/logos.pl -c warnings=error -c generator=MobileSubstrate tests/tweak/Tweak.x > $@.tmp
 	mv $@.tmp $@
 
-$(SIM_BUILD)/BurrowSampleTweak.dylib: $(SIM_BUILD)/tweak/Tweak.x.m $(SIM_BUILD)/frameworks/CydiaSubstrate.framework/CydiaSubstrate
-	$(SIM_CC) $(SIM_FLAGS) -fobjc-arc -dynamiclib -I$(THEOS)/vendor/include -include substrate.h \
-		-F$(SIM_BUILD)/frameworks -framework CydiaSubstrate -framework Foundation \
+# Compiled with Theos's Substrate header, which is in its
+# CydiaSubstrate.framework, and linked to Burrow's.
+$(SIM_BUILD)/tweak/Tweak.o: $(SIM_BUILD)/tweak/Tweak.x.m
+	$(SIM_CC) $(SIM_FLAGS) -fobjc-arc -c -I$(THEOS)/vendor/include -F$(THEOS)/vendor/lib -include substrate.h \
+		$< -o $@
+
+$(SIM_BUILD)/BurrowSampleTweak.dylib: $(SIM_BUILD)/tweak/Tweak.o $(SIM_BUILD)/frameworks/CydiaSubstrate.framework/CydiaSubstrate
+	$(SIM_CC) $(SIM_FLAGS) -fobjc-arc -dynamiclib -F$(SIM_BUILD)/frameworks -framework CydiaSubstrate -framework Foundation \
 		-Wl,-U,_burrow_sample_target -install_name @rpath/BurrowSampleTweak.dylib $< -o $@
 
 test-ios-simulator: $(addprefix $(SIM_BUILD)/,$(SIM_PROGRAMS))
