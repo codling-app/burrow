@@ -55,7 +55,7 @@ case "$scheme" in
         ;;
 esac
 
-if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}([~+][0-9A-Za-z.]+)?$'; then
+if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}([~+][0-9A-Za-z.]+)*$'; then
     echo "invalid version: $version" >&2
     exit 1
 fi

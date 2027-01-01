@@ -17,11 +17,11 @@
 #   make test CC=aarch64-linux-gnu-gcc RUN="qemu-aarch64 -L /usr/aarch64-linux-gnu"
 #
 # Testing on a jailbroken device (needs Xcode, ldid and dpkg):
-#   make ios-tests-package PACKAGE_VERSION=0.0.0~dev.1
+#   make ios-tests-package PACKAGE_VERSION=0.1.0~rc.14~beta.1
 # then install the package from build/packages and run "burrow-tests".
 #
 # The Burrow packages, for rootless jailbreaks and for RootHide:
-#   make burrow-package PACKAGE_VERSION=0.0.0~dev.1
+#   make burrow-package PACKAGE_VERSION=0.1.0~rc.14~beta.1
 
 CC ?= cc
 AR ?= ar
