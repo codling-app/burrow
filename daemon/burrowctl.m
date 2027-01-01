@@ -171,6 +171,16 @@ static int status(BurrowServicePaths *paths) {
         print([NSString stringWithFormat:@"SpringBoard:     in safe mode, without tweaks, since %@%@ "
                                          @"(burrowctl exit-safe-mode leaves it)",
                                          format_date(springBoard[@"Date"]), reason]);
+        // burrowd's alert for this time in safe mode.
+        NSDictionary *alert = [NSDictionary dictionaryWithContentsOfFile:BurrowSafeModeAlertPath()];
+        NSDate *asked = [alert[@"Date"] isKindOfClass:[NSDate class]] ? alert[@"Date"] : nil;
+        NSDate *entered = springBoard[@"Date"];
+        if (asked && [alert[@"Result"] isKindOfClass:[NSString class]] && (!entered || [asked compare:entered] != NSOrderedAscending)) {
+            print([NSString stringWithFormat:@"Safe Mode alert: %@ (try %@, first asked %@)", alert[@"Result"],
+                                             alert[@"Tries"], format_date(asked)]);
+        } else {
+            print(@"Safe Mode alert: not asked for yet");
+        }
     }
     return 0;
 }

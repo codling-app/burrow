@@ -36,6 +36,7 @@ NSString *BurrowDaemonStatisticsPath(void);  // what burrowd has read, written a
 NSString *BurrowTrialPath(void);             // when the guard's trial ends: Until (NSDate)
 NSString *BurrowGuardPath(void);             // when the guard turned every tweak off: Date, Reason
 NSString *BurrowTweaksOffPath(void);         // the guard's marker, which Burrow's loader checks first
+NSString *BurrowSafeModeAlertPath(void);     // burrowd's last Safe Mode alert: Date, Tries, Result
 
 // How long after an install or an upgrade the guard watches SpringBoard most
 // closely.

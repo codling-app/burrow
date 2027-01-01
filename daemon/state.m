@@ -88,6 +88,10 @@ NSString *BurrowGuardPath(void) {
     return BurrowJailbreakPath(@"/var/lib/burrow/guard.plist");
 }
 
+NSString *BurrowSafeModeAlertPath(void) {
+    return BurrowJailbreakPath(@"/var/lib/burrow/safe-mode-alert.plist");
+}
+
 NSString *BurrowTweaksOffPath(void) {
     // Beside the loader settings: every process that loads tweaks can read
     // that directory.

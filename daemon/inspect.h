@@ -50,6 +50,50 @@ BOOL BurrowEnterSpringBoardSafeMode(NSString *path, NSString *springBoard, NSStr
 // tweaks. NO, with the reason, when the file cannot be removed.
 BOOL BurrowLeaveSpringBoardSafeMode(NSString *path, NSString *springBoard, NSError **error);
 
+// When the newest running process with this name started, or nil when none
+// runs.
+NSDate *_Nullable BurrowNewestProcessStartDate(NSString *name);
+
+// Whether the SpringBoard that started at springBoardStart runs in safe
+// mode: the file at path is there and was made before it started, so the
+// loader found it. NO when no SpringBoard runs (nil), and when the file is
+// newer, as it is for the moment between a request and SpringBoard's
+// restart.
+BOOL BurrowSpringBoardStartedInSafeMode(NSString *path, NSDate *_Nullable springBoardStart);
+
+// burrowd's Safe Mode alert. SpringBoard may not show an alert asked for
+// while it starts, or may take it away, so burrowd asks again until the
+// user answers it or SpringBoard leaves safe mode.
+typedef NS_ENUM(NSInteger, BurrowSafeModeAlertAnswer) {
+    BurrowSafeModeAlertNoAnswer,  // not shown, or ended without a button
+    BurrowSafeModeAlertExit,      // Exit Safe Mode
+    BurrowSafeModeAlertDismiss,   // Dismiss
+};
+typedef NS_ENUM(NSInteger, BurrowSafeModeAlertStep) {
+    BurrowSafeModeAlertLeave,  // leave safe mode
+    BurrowSafeModeAlertDone,   // nothing more to do
+    BurrowSafeModeAlertAgain,  // show the alert again
+};
+// How many times in a row burrowd asks for an alert that is not seen.
+extern const NSUInteger BurrowSafeModeAlertTries;
+// An alert that ends sooner than this without an answer was not seen.
+extern const NSTimeInterval BurrowSafeModeAlertUnseenSeconds;
+// A SpringBoard younger than this may still be starting: an alert it ends
+// without an answer was not seen either.
+extern const NSTimeInterval BurrowSafeModeAlertStartupSeconds;
+
+// What burrowd does when its alert has ended: with the user's answer,
+// whether SpringBoard is still in safe mode (the file is there), whether
+// SpringBoard started again since the alert was asked for (the alert went
+// with the SpringBoard that quit), how long the alert lasted, how long the
+// SpringBoard that runs had been running then, and how many times it has
+// been asked for since SpringBoard last started. *result says how it ended,
+// for burrowctl status.
+BurrowSafeModeAlertStep BurrowSafeModeAlertNextStep(BurrowSafeModeAlertAnswer answer, BOOL inSafeMode,
+                                                    BOOL springBoardRestarted, NSTimeInterval seconds,
+                                                    NSTimeInterval springBoardAge, NSUInteger tries,
+                                                    NSString *_Nullable *_Nonnull result);
+
 // Whether a file is Mach-O code, thin or fat, by its first bytes.
 BOOL BurrowIsMachO(NSString *path);
 

@@ -1727,6 +1727,65 @@ static void test_ask_to_quit(NSString *scratch) {
 // SpringBoard's safe mode, as burrowd starts it and burrowctl and burrowd's
 // alert see it and leave it: this program, started again to wait, stands in
 // for SpringBoard.
+// burrowd's Safe Mode alert: when SpringBoard is in safe mode, and what
+// happens after each try.
+static void test_safe_mode_alert(NSString *scratch) {
+    NSString *file = [scratch stringByAppendingPathComponent:@".eksafemode-alert"];
+    NSDate *now = [NSDate date];
+    CHECK(!BurrowSpringBoardStartedInSafeMode(file, now));
+    CHECK([@"SpringBoard sent itself SIGSEGV\n" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL]);
+    NSDate *made = BurrowSpringBoardSafeMode(file)[@"Date"];
+    CHECK(made != nil);
+    // A SpringBoard that started after the file was made found it.
+    CHECK(BurrowSpringBoardStartedInSafeMode(file, [made dateByAddingTimeInterval:2]));
+    CHECK(BurrowSpringBoardStartedInSafeMode(file, made));
+    // One that started before is about to be restarted into safe mode, and
+    // with no SpringBoard there is nobody to tell.
+    CHECK(!BurrowSpringBoardStartedInSafeMode(file, [made dateByAddingTimeInterval:-2]));
+    CHECK(!BurrowSpringBoardStartedInSafeMode(file, nil));
+    [[NSFileManager defaultManager] removeItemAtPath:file error:NULL];
+
+    // This program runs, so it has a start date; no process has this name.
+    NSDate *mine = BurrowNewestProcessStartDate(NSProcessInfo.processInfo.processName);
+    CHECK(mine && mine.timeIntervalSinceNow <= 1 && mine.timeIntervalSinceNow > -3600);
+    CHECK(BurrowNewestProcessStartDate(@"burrow-no-such-process") == nil);
+
+    NSString *result = nil;
+    // Out of safe mode, whatever the answer: nothing to do.
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertExit, NO, NO, 10, 60, 1, &result) == BurrowSafeModeAlertDone);
+    CHECK([result isEqualToString:@"SpringBoard left safe mode"]);
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, NO, YES, 0, 0, 1, &result) ==
+          BurrowSafeModeAlertDone);
+    // The user's answers.
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertExit, YES, NO, 10, 60, 1, &result) == BurrowSafeModeAlertLeave);
+    CHECK([result isEqualToString:@"Exit Safe Mode"]);
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertDismiss, YES, NO, 10, 60, 1, &result) ==
+          BurrowSafeModeAlertDone);
+    CHECK([result isEqualToString:@"Dismiss"]);
+    // SpringBoard started again in safe mode: the alert went with the one
+    // that quit, so the new one gets it, even after many tries.
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, YES, 40, 1, BurrowSafeModeAlertTries, &result) ==
+          BurrowSafeModeAlertAgain);
+    CHECK([result isEqualToString:@"SpringBoard started again"]);
+    // Ended at once, or while SpringBoard was starting: not seen, so again,
+    // up to the limit.
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, NO, 0.1, 60, 1, &result) ==
+          BurrowSafeModeAlertAgain);
+    CHECK([result isEqualToString:@"not shown yet"]);
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, NO, 8, 10, 1, &result) ==
+          BurrowSafeModeAlertAgain);
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, NO, 0.1, 60, BurrowSafeModeAlertTries - 1,
+                                      &result) == BurrowSafeModeAlertAgain);
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, NO, 0.1, 60, BurrowSafeModeAlertTries,
+                                      &result) == BurrowSafeModeAlertDone);
+    CHECK([result isEqualToString:@"not shown"]);
+    // On the screen of a SpringBoard that had started, then taken away
+    // without a button: not asked for again.
+    CHECK(BurrowSafeModeAlertNextStep(BurrowSafeModeAlertNoAnswer, YES, NO, 20, 60, 1, &result) ==
+          BurrowSafeModeAlertDone);
+    CHECK([result isEqualToString:@"taken away"]);
+}
+
 static void test_springboard_safe_mode(NSString *scratch) {
     NSString *file = [scratch stringByAppendingPathComponent:@".eksafemode"];
     CHECK(BurrowSpringBoardSafeMode(file) == nil);
@@ -2279,6 +2338,7 @@ int main(int argc, char **argv) {
         test_inspect(scratch);
         test_ask_to_quit(scratch);
         test_springboard_safe_mode(scratch);
+        test_safe_mode_alert(scratch);
         test_class_signing(scratch);
         test_tweak_injection(scratch);
         test_real_crashes(dir, scratch);
